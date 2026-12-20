@@ -1,0 +1,4 @@
+[alias]
+fmt-check = ["fmt", "--", "--check"]
+test-all = ["test", "--all-targets"]
+ci-local = ["clippy", "--all-targets", "--", "-D", "warnings"]

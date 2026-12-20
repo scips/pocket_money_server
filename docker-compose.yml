@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pocket
+      POSTGRES_PASSWORD: pocket
+      POSTGRES_DB: pocket_money
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pocket -d pocket_money"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://pocket:pocket@db:5432/pocket_money
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-use-32-plus-random-bytes}
+      BIND_ADDR: 0.0.0.0:3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

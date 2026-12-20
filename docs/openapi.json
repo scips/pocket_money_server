@@ -1,0 +1,374 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "pocket_money_server API",
+    "version": "1.0.0",
+    "description": "Authoritative REST contract for pocket_money_client. Base path /v1. All timestamps are RFC 3339 UTC; money is integer minor units with an ISO 4217 alpha-3 code."
+  },
+  "servers": [{ "url": "/v1" }],
+  "security": [{ "bearerAuth": [] }],
+  "tags": [
+    { "name": "auth" },
+    { "name": "children" },
+    { "name": "allowances" },
+    { "name": "payouts" },
+    { "name": "chores" },
+    { "name": "ledger" },
+    { "name": "system" }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "summary": "Sign in with email and password",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Tokens", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenPair" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "summary": "Exchange a refresh token for a new access token",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RefreshRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "New access token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AccessToken" } } } },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Revoke the refresh token and discard tokens client-side",
+        "responses": { "204": { "description": "Logged out" } }
+      }
+    },
+    "/children": {
+      "get": {
+        "tags": ["children"],
+        "summary": "List children in the caller's family",
+        "responses": {
+          "200": { "description": "Children", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Child" } } } } },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["children"],
+        "summary": "Create a child (parent only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateChildRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Child" } } } },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/children/{id}/allowances": {
+      "get": {
+        "tags": ["allowances"],
+        "summary": "List allowances for a child (one active)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Allowances", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Allowance" } } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["allowances"],
+        "summary": "Define an allowance (deactivates any active one)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateAllowanceRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Allowance" } } } },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/allowances/{id}": {
+      "patch": {
+        "tags": ["allowances"],
+        "summary": "Update an allowance",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }, { "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateAllowanceRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Allowance" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/children/{id}/balance": {
+      "get": {
+        "tags": ["allowances"],
+        "summary": "Accrued, paid out, and available balance as of a date",
+        "parameters": [
+          { "$ref": "#/components/parameters/Id" },
+          { "name": "as_of", "in": "query", "required": false, "schema": { "type": "string", "format": "date" }, "description": "UTC date (YYYY-MM-DD); defaults to today" }
+        ],
+        "responses": {
+          "200": { "description": "Balance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Balance" } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/children/{id}/payouts": {
+      "get": {
+        "tags": ["payouts"],
+        "summary": "List payouts for a child (append-only)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Payouts", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Payout" } } } } }
+        }
+      },
+      "post": {
+        "tags": ["payouts"],
+        "summary": "Record a payout (rejects overdraw)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatePayoutRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Payout" } } } },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/chores": {
+      "get": {
+        "tags": ["chores"],
+        "summary": "List chores (filter by child or status)",
+        "parameters": [
+          { "name": "child_id", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/ChoreStatus" } }
+        ],
+        "responses": {
+          "200": { "description": "Chores", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Chore" } } } } }
+        }
+      },
+      "post": {
+        "tags": ["chores"],
+        "summary": "Create a chore (parent only)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateChoreRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Chore" } } } },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/chores/{id}": {
+      "get": {
+        "tags": ["chores"],
+        "summary": "Get a chore",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Chore", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Chore" } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": ["chores"],
+        "summary": "Transition a chore (claim / approve / pay)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }, { "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateChoreRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Chore" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/children/{id}/ledger": {
+      "get": {
+        "tags": ["ledger"],
+        "summary": "List append-only ledger entries for a child",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Entries", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/LedgerEntry" } } } } }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": ["system"],
+        "security": [],
+        "summary": "This document",
+        "responses": { "200": { "description": "OpenAPI 3.1 document" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "IfMatch": { "name": "If-Match", "in": "header", "required": true, "description": "ETag from the last GET, e.g. \"v3\", or a bare version", "schema": { "type": "string" } }
+    },
+    "responses": {
+      "Error": {
+        "description": "Safe, uniform error",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } } }
+      }
+    },
+    "schemas": {
+      "ErrorKind": { "type": "string", "enum": ["validation", "notFound", "auth", "conflict", "internal"] },
+      "ErrorBody": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["kind", "message"],
+            "properties": { "kind": { "$ref": "#/components/schemas/ErrorKind" }, "message": { "type": "string" } }
+          }
+        }
+      },
+      "Cadence": { "type": "string", "enum": ["weekly", "monthly"] },
+      "ChoreStatus": { "type": "string", "enum": ["open", "claimed", "approved", "paid"] },
+      "Role": { "type": "string", "enum": ["parent", "child"] },
+      "LoginRequest": {
+        "type": "object", "additionalProperties": false, "required": ["email", "password"],
+        "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "minLength": 8 } }
+      },
+      "RefreshRequest": {
+        "type": "object", "additionalProperties": false, "required": ["refresh_token"],
+        "properties": { "refresh_token": { "type": "string" } }
+      },
+      "TokenPair": {
+        "type": "object", "required": ["access_token", "refresh_token", "token_type", "expires_in"],
+        "properties": {
+          "access_token": { "type": "string" }, "refresh_token": { "type": "string" },
+          "token_type": { "type": "string", "const": "Bearer" }, "expires_in": { "type": "integer" }
+        }
+      },
+      "AccessToken": {
+        "type": "object", "required": ["access_token", "token_type", "expires_in"],
+        "properties": { "access_token": { "type": "string" }, "token_type": { "type": "string", "const": "Bearer" }, "expires_in": { "type": "integer" } }
+      },
+      "Child": {
+        "type": "object", "required": ["id", "family_id", "display_name", "created_at", "updated_at", "version"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "family_id": { "type": "string", "format": "uuid" },
+          "display_name": { "type": "string" }, "avatar_url": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" },
+          "version": { "type": "integer" }
+        }
+      },
+      "CreateChildRequest": {
+        "type": "object", "additionalProperties": false, "required": ["display_name"],
+        "properties": { "display_name": { "type": "string", "minLength": 1, "maxLength": 120 }, "avatar_url": { "type": "string" } }
+      },
+      "Allowance": {
+        "type": "object", "required": ["id", "child_id", "amount_minor", "currency", "cadence", "start_date", "active", "version"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "child_id": { "type": "string", "format": "uuid" },
+          "amount_minor": { "type": "integer", "minimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "cadence": { "$ref": "#/components/schemas/Cadence" }, "start_date": { "type": "string", "format": "date" },
+          "active": { "type": "boolean" }, "version": { "type": "integer" }
+        }
+      },
+      "CreateAllowanceRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["amount_minor", "currency", "cadence", "start_date"],
+        "properties": {
+          "amount_minor": { "type": "integer", "minimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "cadence": { "$ref": "#/components/schemas/Cadence" }, "start_date": { "type": "string", "format": "date" }
+        }
+      },
+      "UpdateAllowanceRequest": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "amount_minor": { "type": "integer", "minimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "cadence": { "$ref": "#/components/schemas/Cadence" }, "start_date": { "type": "string", "format": "date" },
+          "active": { "type": "boolean" }
+        }
+      },
+      "Balance": {
+        "type": "object", "required": ["child_id", "as_of", "accrued_minor", "paid_out_minor", "available_minor", "currency"],
+        "properties": {
+          "child_id": { "type": "string", "format": "uuid" }, "as_of": { "type": "string", "format": "date" },
+          "accrued_minor": { "type": "integer" }, "paid_out_minor": { "type": "integer" },
+          "available_minor": { "type": "integer" }, "currency": { "type": "string" }
+        }
+      },
+      "Payout": {
+        "type": "object", "required": ["id", "child_id", "amount_minor", "currency", "paid_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "child_id": { "type": "string", "format": "uuid" },
+          "amount_minor": { "type": "integer", "exclusiveMinimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "paid_at": { "type": "string", "format": "date-time" }, "note": { "type": ["string", "null"] }
+        }
+      },
+      "CreatePayoutRequest": {
+        "type": "object", "additionalProperties": false, "required": ["amount_minor", "currency"],
+        "properties": {
+          "amount_minor": { "type": "integer", "exclusiveMinimum": 0 }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "paid_at": { "type": "string", "format": "date-time" }, "note": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "Chore": {
+        "type": "object", "required": ["id", "family_id", "assignee_id", "title", "reward_minor", "currency", "status", "version"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "family_id": { "type": "string", "format": "uuid" },
+          "assignee_id": { "type": "string", "format": "uuid" }, "title": { "type": "string" },
+          "description": { "type": ["string", "null"] }, "reward_minor": { "type": "integer", "minimum": 0 },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }, "status": { "$ref": "#/components/schemas/ChoreStatus" },
+          "due_date": { "type": ["string", "null"], "format": "date" }, "reviewer_id": { "type": ["string", "null"], "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" },
+          "version": { "type": "integer" }
+        }
+      },
+      "CreateChoreRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["assignee_id", "title", "reward_minor", "currency"],
+        "properties": {
+          "assignee_id": { "type": "string", "format": "uuid" }, "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": "string" }, "reward_minor": { "type": "integer", "minimum": 0 },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }, "due_date": { "type": "string", "format": "date" }
+        }
+      },
+      "UpdateChoreRequest": {
+        "type": "object", "additionalProperties": false, "required": ["action"],
+        "properties": { "action": { "type": "string", "enum": ["claim", "approve", "pay"] } }
+      },
+      "LedgerEntry": {
+        "type": "object", "required": ["id", "child_id", "type", "amount_minor", "currency", "reference_id", "created_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "child_id": { "type": "string", "format": "uuid" },
+          "type": { "type": "string", "enum": ["allowance", "chore", "adjustment"] },
+          "amount_minor": { "type": "integer" }, "currency": { "type": "string" },
+          "reference_id": { "type": "string", "format": "uuid" }, "created_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

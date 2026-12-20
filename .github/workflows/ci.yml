@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pocket
+          POSTGRES_PASSWORD: pocket
+          POSTGRES_DB: pocket_money_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pocket -d pocket_money_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://pocket:pocket@localhost:5432/pocket_money_test
+      JWT_SECRET: ci-only-secret-at-least-32-bytes-long
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all-targets
+      - run: cargo test --all-targets -- --ignored
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: |
+          cargo llvm-cov --all-targets \
+            --ignore-filename-regex '(src/infrastructure/postgres/|src/config/|src/main\.rs|src/bin/|tests/postgres\.rs)' \
+            --fail-under-lines 80
+      - run: cargo build --release
+      - run: cargo doc --no-deps

@@ -1,0 +1,57 @@
+[package]
+name = "pocket_money_server"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+description = "Authoritative REST backend for the pocket_money family allowance/chore app"
+repository = "https://github.com/Opendojo/pocket_money_server"
+
+[dependencies]
+# HTTP surface
+axum = "0.8.9"
+tower-http = { version = "0.6", features = ["trace"] }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# Authoritative store (runtime queries — no DATABASE_URL needed at build time)
+sqlx = { version = "0.8", features = [
+  "runtime-tokio",
+  "tls-rustls",
+  "postgres",
+  "uuid",
+  "chrono",
+  "migrate",
+] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dotenvy = "0.15"
+
+# Auth
+jsonwebtoken = "9"
+argon2 = "0.5"
+rand = "0.8"
+sha2 = "0.10"
+
+# Domain value types
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Repository traits are async
+async-trait = "0.1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
